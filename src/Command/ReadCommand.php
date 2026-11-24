@@ -9,6 +9,7 @@ use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -17,9 +18,11 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:read',
     description: 'Continuously read the BYD HVS via Modbus and publish it to MQTT',
 )]
-class ReadCommand extends Command implements LoggerAwareInterface
+class ReadCommand extends Command implements LoggerAwareInterface, SignalableCommandInterface
 {
     use LoggerAwareTrait;
+
+    private bool $stopRequested = false;
 
     public function __construct(
         private DataProvider $dataProvider,
@@ -55,12 +58,33 @@ class ReadCommand extends Command implements LoggerAwareInterface
             return Command::FAILURE;
         }
 
-        while (true) {
+        while (!$this->stopRequested) {
             $this->readAndWriteToFile($io);
-            sleep($this->interval);
+            if (!$this->stopRequested) {
+                // A stop signal interrupts sleep(), so shutdown does not wait out the interval.
+                sleep($this->interval);
+            }
         }
 
+        $io->info('Stopped');
+
         return Command::SUCCESS;
+    }
+
+    public function getSubscribedSignals(): array
+    {
+        // The SIG* constants only exist with the pcntl extension; without it there is nothing to subscribe to.
+        return \defined('SIGTERM') ? [\SIGINT, \SIGTERM] : [];
+    }
+
+    /**
+     * Finishes the current read and publish instead of exiting mid-cycle.
+     */
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        $this->stopRequested = true;
+
+        return false;
     }
 
     public function readAndWriteToFile(SymfonyStyle $io): void

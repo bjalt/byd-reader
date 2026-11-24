@@ -98,11 +98,14 @@ model *is* a `array<string, float|bool>` keyed by human-readable metric names.
 
 ### `src/Command/ReadCommand.php`
 
-Publishes Home Assistant autodiscovery once at startup, then `while (true)`: read → render a `horizontalTable`
+Publishes Home Assistant autodiscovery once at startup, then loops: read → render a `horizontalTable`
 to stdout → publish → optionally append to CSV → `sleep(INTERVAL)`. `CSV_EXPORT` and `INTERVAL` arrive as
 constructor-injected scalars (bound in `services.yaml`), not via `$_ENV`.
 
-There is no signal handling or graceful shutdown; liveness is delegated to Docker's `restart: unless-stopped`.
+SIGINT/SIGTERM set a stop flag (`SignalableCommandInterface`): the current read and publish finish, the signal
+cuts the `sleep()` short, and the command exits 0. That needs the `pcntl` extension, which the stock `php:8.4-cli`
+image lacks — the `Dockerfile` installs it. Without it PHP runs as PID 1 with no handler, ignores SIGTERM, and
+`docker stop` has to SIGKILL it. Liveness is still delegated to Docker's `restart: unless-stopped`.
 `readAndWriteToFile()` is misnamed — it also does the MQTT publish. The CSV path is relative (`data.csv` in the
 CWD, `/app` in the container), has no header row, and splats the whole payload so it includes the `error` and
 `power` columns.
