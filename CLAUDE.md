@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A long-running Symfony 7.4 console daemon that polls a BYD HVS home battery over Modbus RTU (tunnelled over a
 raw TCP socket) and republishes selected values to an MQTT broker using Home Assistant's discovery convention.
 
-There is no HTTP surface and no database. `public/index.php`, `config/routes*.yaml`, `session: true` in
-`framework.yaml` and the empty `src/Controller/` are unused Symfony Flex skeleton leftovers.
+There is no HTTP surface and no database. The Symfony Flex skeleton's web parts (`public/`, routes, session,
+`src/Controller/`, the `assets:install` Composer script) were removed; don't let a recipe re-add them.
 
 The battery's Modbus interface has no vendor documentation. `doc/byd-modbus-interface.md` is a reverse-engineered
 reference for it (register map, bitmask tables, handshake protocols, with a confidence rating per claim);
