@@ -56,14 +56,14 @@ class ReadCommand extends Command implements LoggerAwareInterface
         }
 
         while (true) {
-            $this->readAndWriteToFile($io);
+            $this->readAndPublish($io);
             sleep($this->interval);
         }
 
         return Command::SUCCESS;
     }
 
-    public function readAndWriteToFile(SymfonyStyle $io): void
+    private function readAndPublish(SymfonyStyle $io): void
     {
         $data = $this->dataProvider->getData();
 

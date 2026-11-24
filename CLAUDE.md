@@ -103,7 +103,7 @@ to stdout → publish → optionally append to CSV → `sleep(INTERVAL)`. `CSV_E
 constructor-injected scalars (bound in `services.yaml`), not via `$_ENV`.
 
 There is no signal handling or graceful shutdown; liveness is delegated to Docker's `restart: unless-stopped`.
-`readAndWriteToFile()` is misnamed — it also does the MQTT publish. The CSV path is relative (`data.csv` in the
+`readAndPublish()` runs one cycle: table, MQTT publish, CSV append. The CSV path is relative (`data.csv` in the
 CWD, `/app` in the container), has no header row, and splats the whole payload so it includes the `error` and
 `power` columns.
 
@@ -180,8 +180,8 @@ and no `parameters:`. Only scalars are declared, bound by argument name:
 | `CSV_EXPORT` (bool), `INTERVAL` (int seconds) | `ReadCommand` |
 
 These are **not** in the committed `.env` (which holds only `APP_ENV`/`APP_SECRET`). Locally they come from the
-gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. Note that
-`docker-compose.yml` is untracked but *not* gitignored, and contains a real broker password — don't commit it.
+gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. The local
+`docker-compose.yml` is gitignored because it holds a real broker password — never force-add it.
 
 The Modbus side is still **not** env-driven, but it is no longer hardcoded. `DataProvider::__construct()` takes
 `$modbusHost`, `$modbusPort` and `$modbusReadTimeoutSec`, defaulting to `192.168.16.254`, `8080` and 0.5 s — the
