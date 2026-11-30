@@ -8,7 +8,9 @@ A long-running Symfony 7.4 console daemon that polls a BYD HVS home battery over
 raw TCP socket) and republishes selected values to an MQTT broker using Home Assistant's discovery convention.
 
 There is no HTTP surface and no database. The Symfony Flex skeleton's web parts (`public/`, routes, session,
-`src/Controller/`, the `assets:install` Composer script) were removed; don't let a recipe re-add them.
+`src/Controller/`, the `assets:install` Composer script) were removed. `composer install`/`update` won't bring them
+back, but `composer recipes:update` for `framework-bundle` or `routing` would offer to, and so would deleting their
+`symfony.lock` entries — keep those entries, and decline the re-added files.
 
 The battery's Modbus interface has no vendor documentation. `doc/byd-modbus-interface.md` is a reverse-engineered
 reference for it (register map, bitmask tables, handshake protocols, with a confidence rating per claim);

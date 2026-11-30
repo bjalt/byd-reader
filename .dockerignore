@@ -1,8 +1,5 @@
 # Exclude the following files and directories from the Docker container
 
-# Node modules
-node_modules
-
 # Symfony specific files and directories
 .env.local
 .env.local.php
