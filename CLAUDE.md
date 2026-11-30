@@ -179,8 +179,8 @@ and no `parameters:`. Only scalars are declared, bound by argument name:
 | `CSV_EXPORT` (bool), `INTERVAL` (int seconds) | `ReadCommand` |
 
 These are **not** in the committed `.env` (which holds only `APP_ENV`/`APP_SECRET`). Locally they come from the
-gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. That file is
-gitignored because it holds a real broker password — never force-add it.
+gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. `docker-compose.yml`
+is gitignored because it holds a real broker password — never force-add it.
 
 The Modbus side is still **not** env-driven, but it is no longer hardcoded. `DataProvider::__construct()` takes
 `$modbusHost`, `$modbusPort` and `$modbusReadTimeoutSec`, defaulting to `192.168.16.254`, `8080` and 0.5 s — the
