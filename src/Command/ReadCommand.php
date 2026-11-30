@@ -31,10 +31,6 @@ class ReadCommand extends Command implements LoggerAwareInterface
         parent::__construct();
     }
 
-    protected function configure(): void
-    {
-    }
-
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
@@ -56,14 +52,14 @@ class ReadCommand extends Command implements LoggerAwareInterface
         }
 
         while (true) {
-            $this->readAndWriteToFile($io);
+            $this->readAndPublish($io);
             sleep($this->interval);
         }
 
         return Command::SUCCESS;
     }
 
-    public function readAndWriteToFile(SymfonyStyle $io): void
+    private function readAndPublish(SymfonyStyle $io): void
     {
         $data = $this->dataProvider->getData();
 
@@ -84,10 +80,11 @@ class ReadCommand extends Command implements LoggerAwareInterface
         $this->mqttHandler->updateState($data);
 
         if ($this->dataExport) {
-            // open file with name 'data.csv' in append mode
+            // Relative to the CWD, which is /app in the container.
             $file = fopen('data.csv', 'ab');
             $csvData = [(new DateTime())->format(DateTime::ATOM), ... $data];
-            fputcsv($file, $csvData);
+            // Explicit escape: PHP 8.4 deprecates relying on the default; '\\' keeps the existing format.
+            fputcsv($file, $csvData, escape: '\\');
             fclose($file);
         }
     }
