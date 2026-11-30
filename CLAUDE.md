@@ -55,9 +55,10 @@ discovers it). `composer.json` maps `App\Tests\` to `tests/`. There is no linter
 `composer test` script — use `./run-tests.sh`, which routes through `symfony php` so PHPUnit does not run under
 whatever `php` is first in `PATH` and fail Composer's `>=8.4` platform check.
 
-**A green suite is not evidence the daemon works.** Twelve tests across the three classes, but five still assert
-only that a constructor runs (`assertInstanceOf`) or that a method name exists (`method_exists`). Nothing mocks a
-socket, and nothing exercises `ReadCommand::execute()` — it would never return.
+**A green suite is not evidence the daemon works.** Five tests still assert only that a constructor runs
+(`assertInstanceOf`) or that a method name exists (`method_exists`), and nothing mocks a socket.
+`ReadCommandTest` runs `execute()` through a Console `Application` and stops it with a real SIGTERM (needs `pcntl`
+and `posix`, skipped otherwise); that is the only test that runs the polling loop.
 
 Two groups carry the weight. `DataProviderTest::getDataFallsBackToZeroesWhenTheGatewayIsUnreachable`
 constructs `DataProvider` against `127.0.0.1:1`, which refuses instantly, and asserts the whole swallowed-exception
@@ -101,11 +102,15 @@ model *is* a `array<string, float|bool>` keyed by human-readable metric names.
 
 ### `src/Command/ReadCommand.php`
 
-Publishes Home Assistant autodiscovery once at startup, then `while (true)`: read → render a `horizontalTable`
+Publishes Home Assistant autodiscovery once at startup, then loops: read → render a `horizontalTable`
 to stdout → publish → optionally append to CSV → `sleep(INTERVAL)`. `CSV_EXPORT` and `INTERVAL` arrive as
 constructor-injected scalars (bound in `services.yaml`), not via `$_ENV`.
 
-There is no signal handling or graceful shutdown; liveness is delegated to Docker's `restart: unless-stopped`.
+SIGINT/SIGTERM set a stop flag (`handleSignal()`): the loop exits after the current cycle, a signal during
+`sleep()` cuts it short, exit 0; a second signal forces the exit. A signal during the Modbus read interrupts its
+`stream_select()`, so that last sample is dropped with an `Error:` log line — accepted, not worth masking signals.
+Needs `pcntl` — missing from stock `php:8.4-cli`, installed in the `Dockerfile`; the publish smoke test asserts a
+prompt `docker stop`. Liveness is still delegated to Docker's `restart: unless-stopped`.
 The CSV path is relative (`data.csv` in the CWD, `/app` in the container), has no header row, and splats the whole
 payload so it includes the `error` and `power` columns.
 

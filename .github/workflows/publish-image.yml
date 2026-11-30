@@ -79,6 +79,21 @@ jobs:
             -e MQTT_USERNAME=ci -e MQTT_PASSWORD=ci \
             -e CSV_EXPORT=0 -e INTERVAL=30 \
             "$IMAGE" --help
+          # Graceful shutdown: SIGTERM must end the loop with exit 0, well inside the stop timeout,
+          # rather than Docker falling back to SIGKILL (exit 137) — which happens if pcntl goes missing.
+          docker run -d --name shutdown-check \
+            -e MQTT_HOST= -e MQTT_PORT=1883 -e MQTT_USERNAME= -e MQTT_PASSWORD= \
+            -e CSV_EXPORT=0 -e INTERVAL=30 \
+            "$IMAGE"
+          sleep 3
+          start=$(date +%s)
+          docker stop -t 8 shutdown-check
+          elapsed=$(( $(date +%s) - start ))
+          code=$(docker inspect shutdown-check --format '{{.State.ExitCode}}')
+          docker logs shutdown-check | tail -n 5
+          docker rm shutdown-check
+          echo "docker stop took ${elapsed}s, exit code ${code}"
+          [ "$code" = 0 ] && [ "$elapsed" -lt 5 ]
 
       - name: Push
         env:

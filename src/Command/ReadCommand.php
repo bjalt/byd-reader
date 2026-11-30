@@ -11,6 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
@@ -20,6 +21,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class ReadCommand extends Command implements LoggerAwareInterface
 {
     use LoggerAwareTrait;
+
+    private bool $stopRequested = false;
 
     public function __construct(
         private DataProvider $dataProvider,
@@ -51,12 +54,37 @@ class ReadCommand extends Command implements LoggerAwareInterface
             return Command::FAILURE;
         }
 
-        while (true) {
+        while (!$this->stopRequested) {
             $this->readAndPublish($io);
-            sleep($this->interval);
+            if (!$this->stopRequested) {
+                // Skipped when the signal arrived during the read; a signal during sleep() cuts it short.
+                sleep($this->interval);
+            }
         }
 
+        $io->info('Stopped');
+
         return Command::SUCCESS;
+    }
+
+    public function getSubscribedSignals(): array
+    {
+        // Same check as Console's Application: without pcntl, subscribing makes it throw.
+        return \defined('SIGINT') && SignalRegistry::isSupported() ? [\SIGINT, \SIGTERM] : [];
+    }
+
+    /**
+     * The first signal returns false so Symfony does not exit and the loop stops on its own; a second one forces the
+     * exit, for a cycle stuck on a slow broker.
+     */
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        if ($this->stopRequested) {
+            return 128 + $signal;
+        }
+        $this->stopRequested = true;
+
+        return false;
     }
 
     private function readAndPublish(SymfonyStyle $io): void
