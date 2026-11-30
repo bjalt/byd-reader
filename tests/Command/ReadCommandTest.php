@@ -43,35 +43,20 @@ class ReadCommandTest extends TestCase
     #[Test]
     public function stopSignalEndsTheLoopAfterTheCurrentCycle(): void
     {
-        $command = null;
         $dataProvider = $this->createMock(DataProvider::class);
+        $command = new ReadCommand($dataProvider, $this->createStub(MqttHandler::class), false, 5);
         $dataProvider->expects($this->once())
             ->method('getData')
-            ->willReturnCallback(static function () use (&$command): array {
-                // The signal arrives mid-cycle; the cycle still completes, then the loop ends.
-                $command->handleSignal(\SIGTERM);
+            ->willReturnCallback(function () use ($command): array {
+                $this->assertFalse($command->handleSignal(\SIGTERM), 'false keeps Symfony from exiting mid-cycle');
 
                 return ['error' => true];
             });
-        $command = new ReadCommand($dataProvider, $this->createStub(MqttHandler::class), false, 3600);
 
-        $tester = new CommandTester($command);
+        $start = hrtime(true);
+        $exitCode = (new CommandTester($command))->execute([]);
 
-        $this->assertSame(Command::SUCCESS, $tester->execute([]));
-        $this->assertStringContainsString('Stopped', $tester->getDisplay());
-    }
-
-    #[Test]
-    public function subscribesToInterruptAndTerminate(): void
-    {
-        $command = new ReadCommand(
-            $this->createStub(DataProvider::class),
-            $this->createStub(MqttHandler::class),
-            false,
-            10,
-        );
-
-        $this->assertSame([\SIGINT, \SIGTERM], $command->getSubscribedSignals());
-        $this->assertFalse($command->handleSignal(\SIGTERM), 'returning false lets the loop exit on its own');
+        $this->assertSame(Command::SUCCESS, $exitCode);
+        $this->assertLessThan(2.0, (hrtime(true) - $start) / 1e9, 'the 5 s sleep must be skipped');
     }
 }

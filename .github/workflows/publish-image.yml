@@ -79,6 +79,8 @@ jobs:
             -e MQTT_USERNAME=ci -e MQTT_PASSWORD=ci \
             -e CSV_EXPORT=0 -e INTERVAL=30 \
             "$IMAGE" --help
+          # Graceful shutdown on SIGTERM depends on pcntl, which the base image lacks.
+          docker run --rm --entrypoint php "$IMAGE" -m | grep -qx pcntl
 
       - name: Push
         env:

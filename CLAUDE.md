@@ -102,10 +102,9 @@ Publishes Home Assistant autodiscovery once at startup, then loops: read → ren
 to stdout → publish → optionally append to CSV → `sleep(INTERVAL)`. `CSV_EXPORT` and `INTERVAL` arrive as
 constructor-injected scalars (bound in `services.yaml`), not via `$_ENV`.
 
-SIGINT/SIGTERM set a stop flag (`SignalableCommandInterface`): the current read and publish finish, the signal
-cuts the `sleep()` short, and the command exits 0. That needs the `pcntl` extension, which the stock `php:8.4-cli`
-image lacks — the `Dockerfile` installs it. Without it PHP runs as PID 1 with no handler, ignores SIGTERM, and
-`docker stop` has to SIGKILL it. Liveness is still delegated to Docker's `restart: unless-stopped`.
+SIGINT/SIGTERM set a stop flag (`handleSignal()`): the current cycle finishes, `sleep()` is cut short, exit 0.
+Needs `pcntl` — missing from stock `php:8.4-cli`, installed in the `Dockerfile`, checked by the publish smoke test;
+without it `docker stop` falls back to SIGKILL. Liveness is still delegated to Docker's `restart: unless-stopped`.
 `readAndWriteToFile()` is misnamed — it also does the MQTT publish. The CSV path is relative (`data.csv` in the
 CWD, `/app` in the container), has no header row, and splats the whole payload so it includes the `error` and
 `power` columns.

@@ -9,16 +9,16 @@ use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:read',
     description: 'Continuously read the BYD HVS via Modbus and publish it to MQTT',
 )]
-class ReadCommand extends Command implements LoggerAwareInterface, SignalableCommandInterface
+class ReadCommand extends Command implements LoggerAwareInterface
 {
     use LoggerAwareTrait;
 
@@ -61,7 +61,7 @@ class ReadCommand extends Command implements LoggerAwareInterface, SignalableCom
         while (!$this->stopRequested) {
             $this->readAndWriteToFile($io);
             if (!$this->stopRequested) {
-                // A stop signal interrupts sleep(), so shutdown does not wait out the interval.
+                // Skipped when the signal arrived during the read; a signal during sleep() cuts it short.
                 sleep($this->interval);
             }
         }
@@ -73,12 +73,12 @@ class ReadCommand extends Command implements LoggerAwareInterface, SignalableCom
 
     public function getSubscribedSignals(): array
     {
-        // The SIG* constants only exist with the pcntl extension; without it there is nothing to subscribe to.
-        return \defined('SIGTERM') ? [\SIGINT, \SIGTERM] : [];
+        // Same check as Console's Application: without pcntl, subscribing makes it throw.
+        return \defined('SIGINT') && SignalRegistry::isSupported() ? [\SIGINT, \SIGTERM] : [];
     }
 
     /**
-     * Finishes the current read and publish instead of exiting mid-cycle.
+     * Returns false so Symfony does not exit mid-cycle; the loop stops once the current cycle is done.
      */
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
