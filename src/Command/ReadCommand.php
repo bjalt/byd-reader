@@ -78,10 +78,14 @@ class ReadCommand extends Command implements LoggerAwareInterface
     }
 
     /**
-     * Returns false so Symfony does not exit mid-cycle; the loop stops once the current cycle is done.
+     * The first signal returns false so Symfony does not exit and the loop stops on its own; a second one forces the
+     * exit, for a cycle stuck on a slow broker.
      */
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
+        if ($this->stopRequested) {
+            return 128 + $signal;
+        }
         $this->stopRequested = true;
 
         return false;
