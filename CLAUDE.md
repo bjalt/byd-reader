@@ -7,8 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A long-running Symfony 7.4 console daemon that polls a BYD HVS home battery over Modbus RTU (tunnelled over a
 raw TCP socket) and republishes selected values to an MQTT broker using Home Assistant's discovery convention.
 
-There is no HTTP surface and no database. `public/index.php`, `config/routes*.yaml`, `session: true` in
-`framework.yaml` and the empty `src/Controller/` are unused Symfony Flex skeleton leftovers.
+There is no HTTP surface and no database. The Symfony Flex skeleton's web parts (`public/`, routes, session,
+`src/Controller/`, `cache.yaml`, `preload.php`, the `assets:install` Composer script) were removed, and stay gone
+through `composer install`/`update` because their recipes are still recorded in `symfony.lock` — keep those entries.
+`composer recipes:update` leaves deleted files deleted but drops a `*.updates-for-deleted-files.patch` in the repo
+root; delete it, don't commit it. `composer recipes:install --force --reset` does re-add them.
 
 The battery's Modbus interface has no vendor documentation. `doc/byd-modbus-interface.md` is a reverse-engineered
 reference for it (register map, bitmask tables, handshake protocols, with a confidence rating per claim);
@@ -108,9 +111,8 @@ SIGINT/SIGTERM set a stop flag (`handleSignal()`): the loop exits after the curr
 `stream_select()`, so that last sample is dropped with an `Error:` log line — accepted, not worth masking signals.
 Needs `pcntl` — missing from stock `php:8.4-cli`, installed in the `Dockerfile`; the publish smoke test asserts a
 prompt `docker stop`. Liveness is still delegated to Docker's `restart: unless-stopped`.
-`readAndWriteToFile()` is misnamed — it also does the MQTT publish. The CSV path is relative (`data.csv` in the
-CWD, `/app` in the container), has no header row, and splats the whole payload so it includes the `error` and
-`power` columns.
+The CSV path is relative (`data.csv` in the CWD, `/app` in the container), has no header row, and splats the whole
+payload so it includes the `error` and `power` columns.
 
 ### `src/Byd/DataProvider.php` — the device boundary
 
@@ -185,8 +187,8 @@ and no `parameters:`. Only scalars are declared, bound by argument name:
 | `CSV_EXPORT` (bool), `INTERVAL` (int seconds) | `ReadCommand` |
 
 These are **not** in the committed `.env` (which holds only `APP_ENV`/`APP_SECRET`). Locally they come from the
-gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. Note that
-`docker-compose.yml` is untracked but *not* gitignored, and contains a real broker password — don't commit it.
+gitignored `.env.local`; in production from the `environment:` block of `docker-compose.yml`. `docker-compose.yml`
+is gitignored because it holds a real broker password — never force-add it.
 
 The Modbus side is still **not** env-driven, but it is no longer hardcoded. `DataProvider::__construct()` takes
 `$modbusHost`, `$modbusPort` and `$modbusReadTimeoutSec`, defaulting to `192.168.16.254`, `8080` and 0.5 s — the
